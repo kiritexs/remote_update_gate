@@ -1,13 +1,14 @@
 # remote_update_gate
 
-Reusable, **API-driven** force / optional update gate for Flutter apps. Redirect
-to a download URL — this package never downloads or installs a binary.
+Reusable force / optional update gate for Flutter apps, driven by **your own
+API** or by **GitHub Releases**. Redirect to a download URL — this package
+never downloads or installs a binary.
 
 ## When to use it
 
-Choose it when your **own API** decides which versions may run: sideloaded
-builds, private distribution, desktop apps, or any app that needs a kill
-switch.
+Choose it when your **own API** decides which versions may run, or when you
+release on **GitHub**: sideloaded builds, private distribution, desktop apps,
+or any app that needs a kill switch.
 
 - Two **server-controlled version floors** (dotted versions such as `1.4.0`):
   below the recommended one an update can be skipped, below the required one
@@ -17,6 +18,8 @@ switch.
 - Update links open only on hosts and store apps you allow, so a tampered
   config can't send people elsewhere.
 - Your own card and design, reused across apps through two small interfaces.
+- No server of your own? `GitHubUpdateSource` reads your repository's
+  releases ([GitHub Releases](#github-releases)).
 
 If your update prompts should come from the App Store and Google Play
 listings instead, [`upgrader`](https://pub.dev/packages/upgrader) is the
@@ -53,6 +56,87 @@ await controller.init();              // offline latch — before runApp
 // In MaterialApp.builder:
 builder: (context, child) => UpdateGate(controller: controller, child: child!),
 ```
+
+## GitHub Releases
+
+`package:remote_update_gate/github.dart` has a ready-made source for apps
+released on GitHub. It reads the repository's public release list (no token,
+web included) and turns the newest release into a manifest:
+
+```dart
+import 'package:remote_update_gate/github.dart';
+
+final controller = UpdateController(
+  currentVersion: appVersion,
+  platform: 'windows',
+  store: MyStore(),
+  source: GitHubUpdateSource(
+    owner: 'me',
+    repo: 'my_app',
+    platform: 'windows',               // the same token as above
+    assets: {                          // required: platform -> file name
+      'windows': 'MyApp-Setup-*.exe',  // `*` any text, `?` one character
+      'macos': 'MyApp-*.dmg',
+      'linux': 'my_app-*-linux-x64.tar.gz',
+    },
+  ),
+  allowedDownloadHosts: {'github.com'},
+);
+```
+
+- **Which release.** The highest version, among the `perPage` (30) most
+  recent releases, that has a file matching this platform's pattern,
+  compared as versions whatever the list order. So a release made for some
+  systems only doesn't hide an older one made for yours. Tags are versions
+  with an optional `v` (`v1.2.0`, `1.2`); drafts, other tags and pre-releases
+  (unless `includePrereleases`) are left out. A semver pre-release tag such
+  as `v1.3.0-beta.1` is not a dotted version, so it never counts: tag a
+  pre-release `v1.3.0` and mark it as a pre-release on GitHub.
+  `tagPrefix: 'app-v'` keeps one app's releases in a repository that
+  releases several. A platform with no pattern in `assets` (the web, say,
+  when only desktop files are listed) is offered nothing.
+- **The link.** "Update now" opens that file's download link. When no
+  recent release has a file for this platform, the newest release is
+  offered, optional only, with its page as the link. Add
+  `github.com` to `allowedDownloadHosts`; the browser follows GitHub's
+  redirect to its file host by itself.
+- **Optional by default.** Every newer release is an optional update with
+  its notes as the message. To force one, put an update marker anywhere in
+  the release notes; GitHub doesn't show HTML comments on the release page:
+
+  ```markdown
+  ## What's new
+  - Fixes playback.
+
+  <!-- update: {"minimumVersion": "1.2.0", "message": "This fixes a crash at start."} -->
+  ```
+
+  Versions below `minimumVersion` must update; `message`, when set, replaces
+  the notes on the card. Only the offered release's marker counts, so
+  editing its notes changes the policy at once, and a newer release without
+  one ends the forced update: copy the marker into the next release's
+  notes while the floor should still hold. GitHub caches the release list
+  for about a minute, so an edit reaches apps within a minute or so. It forces nobody when it
+  can't be read (not JSON, not a version, or above the release's own
+  version) or when the release has no file for this platform, so nobody is
+  ever blocked by an update they can't install. Force sparingly: for a fix the app can't work without, the way
+  Google Play's immediate updates and Sparkle's critical updates are meant.
+  The marker isn't signed: changed by someone else, it can only raise a
+  prompt or a block whose link still opens on an allowed host.
+- **The rate limit.** GitHub allows 60 requests an hour per address without
+  a token, and never ship one in an app. The gate checks at most every 6
+  hours. A 403 or 429 counts as a limit: the source sends nothing until
+  GitHub's `retry-after` or reset time, or, when it gives none (its
+  secondary limit) or one already past, for a minute, doubling while it repeats (two hours at
+  most), as GitHub's REST guidance asks. Pass a `GitHubUpdateCache` to keep
+  the last answer and its `ETag` across launches: an unchanged list isn't
+  sent again, which saves bandwidth (GitHub still counts the request). A
+  kept answer that doesn't parse is never revalidated.
+- **Failures fail open.** Offline, rate limited, a missing repository, an
+  answer that isn't a JSON list, or none within `timeout` (20 seconds):
+  `fetch()` returns null and the gate keeps what it
+  knew, so a forced update already seen still holds offline. Private
+  repositories aren't supported.
 
 ## Transport wiring (the every-request signal)
 
@@ -159,13 +243,14 @@ The package is plain Flutter with no native code of its own; links open
 through `url_launcher`, which covers all six. On the web an https link opens
 in a new tab; `market://` and `itms-apps://` links only make sense on the
 phones whose stores they name, so give each platform its own link in the
-manifest.
+manifest. `GitHubUpdateSource` works on all six, the web included (GitHub's
+release list allows browsers; the browser sends its own `User-Agent`).
 
 ## Installation
 
 ```yaml
 dependencies:
-  remote_update_gate: ^0.1.0
+  remote_update_gate: ^0.1.1
 ```
 
 The controller opens update links with `url_launcher` (`launchUrl`, in the

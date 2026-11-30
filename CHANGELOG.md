@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.1.1
+
+- `GitHubUpdateSource` (`package:remote_update_gate/github.dart`): the
+  gate driven by a repository's GitHub Releases, no server needed. It
+  offers the highest version with a file for this platform (your file-name
+  patterns), skips drafts and pre-releases, reads an optional tag prefix,
+  and links the file or the release page.
+- Forced updates from an update marker in the release notes,
+  `<!-- update: {"minimumVersion": …, "message": …} -->`; without one,
+  updates are optional. A marker that can't be read forces nobody.
+- A marker forces nobody when the offered release has no file for this
+  platform, and a platform with no file pattern is offered nothing.
+- Waits out GitHub's rate limits as its REST guidance asks: `retry-after`,
+  else the reset time, else (none given, or one already past) a minute
+  doubling while it repeats; keeps the last good answer and its `ETag`
+  (`GitHubUpdateCache`), never revalidating one that doesn't parse; gives
+  up after `timeout`; fails open.
+- A new dependency on `http`, used only by the GitHub source.
+
 ## 0.1.0
 
 - First release.

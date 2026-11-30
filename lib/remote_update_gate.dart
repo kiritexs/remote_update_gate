@@ -1,4 +1,5 @@
-/// Reusable, API-driven force/optional update gate.
+/// Reusable force/optional update gate, driven by your own API (or by
+/// GitHub Releases: `package:remote_update_gate/github.dart`).
 library;
 
 export 'src/update_card.dart';

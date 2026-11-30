@@ -1,7 +1,7 @@
 name: remote_update_gate
 description: >-
-  A force or optional update gate for Flutter, driven by your own API: a custom card, an offline latch for forced updates, and allow-listed download links.
-version: 0.1.0
+  A force or optional update gate for Flutter, driven by your own API or GitHub Releases: a custom card, an offline latch for forced updates, and allow-listed links.
+version: 0.1.1
 homepage: https://kiritex.com
 topics:
   - update
@@ -20,8 +20,10 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  # Only runtime dep: open the download URL. No downloader, no install plugin —
-  # this package never fetches or installs a binary, it redirects.
+  # No downloader, no install plugin: this package never fetches or installs
+  # a binary, it redirects. url_launcher opens the download link; http only
+  # reads GitHub's release list (package:remote_update_gate/github.dart).
+  http: ^1.6.0
   material_ui: ^1.11.0
   url_launcher: ^6.3.0
 

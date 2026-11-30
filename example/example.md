@@ -68,3 +68,26 @@ Future<void> main() async {
 
 `versionLt('1.2.5', '1.3.0')` and the other helpers in `version.dart` compare
 dotted versions part by part, the same rules your server should use.
+
+## Released on GitHub
+
+No server of your own: let the gate read your repository's releases. Force
+an update by putting `<!-- update: {"minimumVersion": "1.2.0"} -->` in a
+release's notes.
+
+```dart
+import 'package:remote_update_gate/github.dart';
+
+final controller = UpdateController(
+  currentVersion: appVersion,
+  platform: 'windows',
+  store: PrefsUpdateStore(prefs),
+  source: GitHubUpdateSource(
+    owner: 'me',
+    repo: 'my_app',
+    platform: 'windows',
+    assets: {'windows': 'MyApp-Setup-*.exe'},
+  ),
+  allowedDownloadHosts: {'github.com'},
+);
+```
